@@ -7,22 +7,53 @@ import {
     type AlertStatus,
 } from "./enums";
 import { schema } from "./schema";
-import { alerts, routes, stopTimes, trips } from "./tables";
+import { alerts, routes, stopTimes, tripInstances, trips } from "./tables";
 
 // =========================================================
 // VIEWS
 // =========================================================
 
 /**
- * Merges stopTimeRealtimeInstances with stopTimeStaticInstances.
+ * Full computed view of static stop time instances (trip_instances × stop_times).
+ * Uses pre-computed relative_arrival_offset/relative_departure_offset on stop_times
+ * to avoid correlated subqueries. Covers the full 1-month window.
+ * Slower than the materialized active table — use for time-tolerant queries.
+ */
+export const stopTimeStaticInstances = schema.view("stop_time_static_instances", {
+    tripInstanceId: integer("trip_instance_id").notNull(),
+    stopTimeId: integer("stop_time_id").notNull(),
+    stopSequence: integer("stop_sequence").notNull(),
+    stopId: integer("stop_id").notNull(),
+    timepoint: timepointEnum("timepoint"),
+    scheduledArrivalTime: timestamp("scheduled_arrival_time", { withTimezone: true }),
+    scheduledDepartureTime: timestamp("scheduled_departure_time", { withTimezone: true }),
+    stopHeadsign: text("stop_headsign"),
+    pickupType: pickupDropOffEnum("pickup_type"),
+    dropOffType: pickupDropOffEnum("drop_off_type"),
+    shapeDistTraveled: doublePrecision("shape_dist_traveled"),
+}).as(sql`
+    SELECT
+        ti.id AS trip_instance_id,
+        st.id AS stop_time_id,
+        st.stop_sequence,
+        st.stop_id,
+        st.timepoint,
+        (ti.start_datetime + st.relative_arrival_offset)::timestamptz AS scheduled_arrival_time,
+        (ti.start_datetime + st.relative_departure_offset)::timestamptz AS scheduled_departure_time,
+        st.stop_headsign,
+        st.pickup_type,
+        st.drop_off_type,
+        st.shape_dist_traveled
+    FROM transit.trip_instances ti
+    INNER JOIN transit.stop_times st ON st.trip_id = ti.trip_id
+`);
+
+/**
+ * Merges stopTimeRealtimeInstances with stopTimeStaticInstances (computed view).
  * Falls back to static values when no realtime data exists for a stop.
  *
  * Simple LEFT JOIN on (trip_instance_id, stop_id) - predicate-pushable, allowing
  * the planner to filter stop_time_static_instances by stop_id before the join.
- *
- * Branch 2 (rt.stop_id IS NULL -> join on stop_sequence) was dropped because:
- *   - stop_id is NOT NULL on both stop_times and stop_time_realtime_instances
- *   - flex/on-demand service is explicitly out of scope (see table definitions)
  *
  * WARNING: keep Drizzle column definitions in sync with the SQL.
  */

@@ -10,9 +10,14 @@
   "type": "module",
   "workspaces": [
     "database/drizzle",
+    "transit-api/core",
     "transit-api/server",
     "transit-api/test-client",
     "transit-app",
     "transit-ingest"
-  ]
+  ],
+  "scripts": {
+    "dev:api": "bun --bun --watch transit-api/server/index.ts",
+    "dev:app": "bun --bun --filter transit-app dev"
+  }
 }

@@ -78,6 +78,20 @@ export const schemaRelations = defineRelations(
                 to: r.stops.id,
             }),
         },
+        stopTimeStaticInstances: {
+            tripInstance: r.one.tripInstances({
+                from: r.stopTimeStaticInstances.tripInstanceId,
+                to: r.tripInstances.id,
+            }),
+            stopTime: r.one.stopTimes({
+                from: r.stopTimeStaticInstances.stopTimeId,
+                to: r.stopTimes.id,
+            }),
+            stop: r.one.stops({
+                from: r.stopTimeStaticInstances.stopId,
+                to: r.stops.id,
+            }),
+        },
         vehiclePositions: {
             tripInstance: r.one.tripInstances({
                 from: r.vehiclePositions.tripInstanceId,

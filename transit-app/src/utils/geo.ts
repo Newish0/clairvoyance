@@ -54,6 +54,19 @@ export const limitBBox = (
 };
 
 /**
+ * Check if a point falls within a bounding box.
+ * Bbox format: [[west, south], [east, north]] - matches LngLatBounds#toArray()
+ * ponytail: antimeridian crossing not handled
+ */
+export function isPointInBbox(
+    point: { lat: number; lng: number },
+    bbox: [[number, number], [number, number]],
+): boolean {
+    const [[west, south], [east, north]] = bbox;
+    return point.lng >= west && point.lng <= east && point.lat >= south && point.lat <= north;
+}
+
+/**
  * Get distance between two coordinates in km
  */
 export const haversine = (
@@ -75,3 +88,17 @@ export const haversine = (
 
     return R * c;
 };
+
+export const METERS_PER_DEGREE_LAT = 111_320;
+
+export const metersPerDegreeLon = (latitude: number) =>
+    METERS_PER_DEGREE_LAT * Math.cos((latitude * Math.PI) / 180);
+
+export function bboxSizeMeters(bbox: [[number, number], [number, number]]) {
+    const [[west, south], [east, north]] = bbox;
+    const midLatRad = ((south + north) / 2) * (Math.PI / 180);
+    return {
+        width: (east - west) * METERS_PER_DEGREE_LAT * Math.cos(midLatRad),
+        height: (north - south) * METERS_PER_DEGREE_LAT,
+    };
+}
